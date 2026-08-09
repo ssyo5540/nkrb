@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Book of Us</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,900&family=Nunito:wght@400;600;700;800&family=Caveat:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ——— foundation ——— */
+*,*::before,*::after{box-sizing:border-box}
+:root{
+  --ink:#2B1B4A; --ink-soft:#6A588F;
+  --page:#FFF7E9; --page-2:#FDEFD9; --edge:#EBD6B4;
+  --rose:#FF4F87; --marigold:#FFB02E; --jade:#0FB5A4;
+  --peri:#7A6BF6; --coral:#FF7A5A; --sky:#4FC3F7;
+}
+html,body{height:100%;margin:0}
+body{
+  font-family:'Nunito','Avenir Next','Segoe UI',system-ui,sans-serif;
+  color:var(--ink);
+  background:radial-gradient(130% 110% at 50% -10%, #46307C 0%, #2C1B57 45%, #170E31 100%);
+  min-height:100vh; min-height:100svh;
+  display:grid; place-items:center; overflow:hidden;
+  -webkit-tap-highlight-color:transparent;
+}
+#stars{position:fixed;inset:0;z-index:0;pointer-events:none}
+#confettiCanvas{position:fixed;inset:0;z-index:50;pointer-events:none;display:none}
+#confettiCanvas.on{display:block}
+noscript{color:var(--page);font-size:1.1rem;text-align:center;padding:2em}
+
+/* ——— the book ——— */
+.book{
+  position:relative;z-index:1;
+  width:min(94vw,540px);
+  height:min(88vh,820px); height:min(88dvh,820px);
+  background:linear-gradient(100deg,#37256B,#241743 70%);
+  border-radius:14px 20px 20px 14px;
+  padding:10px 10px 10px 24px;
+  box-shadow:0 30px 60px -18px rgba(6,2,20,.75), 0 6px 18px rgba(6,2,20,.5);
+  display:flex;
+}
+.book::before{ /* stitched spine */
+  content:'';position:absolute;left:11px;top:16px;bottom:16px;width:0;
+  border-left:2px dashed rgba(255,246,216,.35);
+}
+.pages{
+  position:relative;flex:1;perspective:1500px;border-radius:6px 14px 14px 6px;
+  background:
+    radial-gradient(rgba(122,86,42,.09) 1px, transparent 1.2px),
+    linear-gradient(105deg, var(--page-2), var(--page) 26%, var(--page) 88%, var(--page-2));
+  background-size:8px 8px,100% 100%;
+  box-shadow:inset 16px 0 26px -18px rgba(90,54,18,.55), inset -6px 0 14px -10px rgba(90,54,18,.3);
+}
+.pages::after{ /* stacked page edges */
+  content:'';position:absolute;right:-6px;top:10px;bottom:10px;width:6px;border-radius:0 4px 4px 0;
+  background:repeating-linear-gradient(to bottom, var(--edge) 0 3px, #F7E8C8 3px 6px);
+}
+.page{
+  position:absolute;inset:0;display:none;flex-direction:column;
+  padding:18px 16px 12px;
+  border-radius:inherit;
+  background:
+    radial-gradient(rgba(122,86,42,.09) 1px, transparent 1.2px),
+    linear-gradient(105deg, var(--page-2), var(--page) 26%, var(--page) 88%, var(--page-2));
+  background-size:8px 8px,100% 100%;
+  box-shadow:inset 16px 0 26px -18px rgba(90,54,18,.5);
+  transform-origin:left center;
+  backface-visibility:hidden;
+  z-index:1;
+}
+.page.current{display:flex}
+.page.leave-fwd{display:flex;z-index:6;animation:turnFwd .62s cubic-bezier(.6,.05,.35,1) forwards}
+.page.arrive{animation:arrive .62s ease both}
+.page.arrive-back{z-index:6;animation:turnBack .62s cubic-bezier(.6,.05,.35,1) both}
+@keyframes turnFwd{from{transform:rotateY(0);opacity:1}to{transform:rotateY(-118deg);opacity:.15}}
+@keyframes turnBack{from{transform:rotateY(-118deg);opacity:.2}to{transform:rotateY(0);opacity:1}}
+@keyframes arrive{from{opacity:0}60%{opacity:.45}to{opacity:1}}
+.inner{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:thin;padding:0 2px}
+
+/* ——— type ——— */
+.book-title{font-family:'Fraunces',Georgia,serif;font-weight:900;font-size:clamp(2rem,9vw,2.9rem);line-height:1.06;margin:.15em 0 0;color:var(--ink)}
+.ch-title{font-family:'Fraunces',Georgia,serif;font-weight:900;font-size:clamp(1.3rem,5.4vw,1.65rem);margin:8px 0 6px;color:var(--ink);outline:none}
+.book-title{outline:none}
+.caveat{font-family:'Caveat',cursive}
+.story{font-size:.96rem;line-height:1.55;color:var(--ink);margin:0 0 12px}
+.story::first-letter{font-family:'Fraunces',Georgia,serif;font-weight:900;font-size:2.6em;line-height:.78;color:var(--rose);float:left;padding:4px 7px 0 0}
+
+/* ——— buttons & focus ——— */
+.btn{
+  font:800 .95rem 'Nunito','Avenir Next',sans-serif;color:#fff;border:0;border-radius:999px;
+  padding:.72em 1.3em;cursor:pointer;touch-action:manipulation;
+  background:linear-gradient(135deg,var(--rose),var(--coral));
+  box-shadow:0 6px 14px -6px rgba(255,79,135,.65), inset 0 -2px 0 rgba(0,0,0,.12);
+  transition:transform .15s, box-shadow .2s, opacity .2s, filter .2s;
+}
+.btn:active{transform:translateY(1px) scale(.98)}
+.btn:disabled{opacity:.4;filter:saturate(.35);cursor:not-allowed;box-shadow:none}
+.btn-ghost{background:transparent;color:var(--ink-soft);box-shadow:inset 0 0 0 2px var(--edge)}
+.btn-ghost.nudge{box-shadow:inset 0 0 0 2px var(--edge),0 0 0 3px var(--marigold)}
+:where(button,a,input,[tabindex]):focus-visible{outline:3px solid var(--peri);outline-offset:2px}
+
+/* ——— ribbon ——— */
+.ribbon{display:flex;align-items:center;gap:8px;padding:10px 2px 4px;border-top:2px dashed var(--edge);margin-top:8px}
+.icon-btn{width:38px;height:38px;border-radius:50%;border:2px solid var(--edge);background:#FFF9EC;color:var(--ink);font-size:17px;line-height:1;cursor:pointer;flex:none;touch-action:manipulation}
+.beads{display:flex;gap:7px;flex:1;justify-content:center}
+.bead{width:10px;height:10px;border-radius:50%;background:#DCD0EA;transition:background .3s, box-shadow .3s}
+.bead.done{background:var(--marigold)}
+.bead.here{box-shadow:0 0 0 2.5px var(--rose)}
+.turn{white-space:nowrap;padding:.6em .95em;font-size:.82rem}
+
+/* ——— cover ——— */
+.cover-inner{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:13px;padding:8px}
+.cover-sub{font-family:'Caveat',cursive;font-size:1.35rem;color:var(--ink-soft);margin:0}
+.badge{font-family:'Caveat',cursive;font-size:1.05rem;color:#8A6B1F;border:2px dashed #D9B24C;border-radius:999px;padding:.45em 1.1em;background:rgba(255,215,120,.18)}
+.resume{font-family:'Caveat',cursive;font-size:1.15rem;color:var(--peri);text-decoration:underline dotted;cursor:pointer}
+.hidden{display:none !important}
+
+/* ——— vignettes ——— */
+.vig-wrap{display:flex;justify-content:center;margin-top:2px}
+.vig{width:96px;height:76px;overflow:visible}
+.vig *{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1}
+.vig.draw *{animation:vigdraw 1s ease forwards;animation-delay:var(--d,0s)}
+@keyframes vigdraw{to{stroke-dashoffset:0}}
+
+/* ——— counters ——— */
+.counter{font-size:1.15rem;color:var(--ink-soft);text-align:center;margin:8px 0 0}
+
+/* ——— ch1: scratch ——— */
+.scratch-wrap{position:relative;width:min(100%,330px);aspect-ratio:1;margin:4px auto 0;border-radius:14px;overflow:hidden;border:5px solid #fff;box-shadow:0 10px 22px -10px rgba(43,27,74,.4);transform:rotate(-1.2deg)}
+.scratch-wrap img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+canvas.scratch{position:absolute;inset:0;width:100%;height:100%;touch-action:none;transition:opacity .8s ease}
+canvas.scratch.cleared{opacity:0;pointer-events:none}
+
+/* ——— ch2: jigsaw ——— */
+.jigsaw{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:min(100%,330px);aspect-ratio:1;margin:4px auto 0;padding:6px;border-radius:14px;border:3px solid var(--edge);background:#FFF9EC;touch-action:none;transition:gap .45s,padding .45s,border-color .45s}
+.tile{border:0;padding:0;border-radius:8px;background-size:300% 300%;cursor:grab;box-shadow:inset 0 0 0 1px rgba(43,27,74,.08);transition:transform .15s,border-radius .45s;touch-action:none}
+.tile.sel{transform:scale(.9);box-shadow:0 0 0 3px var(--marigold), inset 0 0 0 1px rgba(0,0,0,.05)}
+.tile.lifting{opacity:.35}
+.jigsaw.done{gap:0;padding:0;border-color:var(--jade)}
+.jigsaw.done .tile{border-radius:0}
+.ghost{position:fixed;z-index:99;pointer-events:none;background-size:300% 300%;border-radius:10px;transform:translate(-50%,-50%) rotate(5deg) scale(1.06);box-shadow:0 14px 28px rgba(10,5,30,.4);opacity:.95}
+
+/* ——— ch3: memory ——— */
+.memory{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;width:100%;margin-top:4px}
+.card{position:relative;aspect-ratio:3/4;border:0;background:transparent;padding:0;cursor:pointer;perspective:600px;touch-action:manipulation}
+.card-in{position:absolute;inset:0;transition:transform .5s cubic-bezier(.3,1.6,.4,1);transform-style:preserve-3d;border-radius:10px}
+.card.open .card-in,.card.matched .card-in{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;border-radius:10px;backface-visibility:hidden;display:grid;place-items:center}
+.face.card-back{background:repeating-linear-gradient(45deg,#FBE6C4 0 8px,#F6D9A8 8px 16px);border:2px solid var(--edge);color:var(--coral);font-size:19px}
+.face.card-front{transform:rotateY(180deg);background-size:cover;background-position:center;border:2px solid #fff;box-shadow:0 4px 10px -4px rgba(43,27,74,.35)}
+.card.matched .face.card-front{box-shadow:0 0 0 3px var(--marigold),0 4px 10px -4px rgba(43,27,74,.35)}
+.card.matched .card-in{animation:pop .45s ease}
+@keyframes pop{0%{transform:rotateY(180deg) scale(1)}45%{transform:rotateY(180deg) scale(1.12)}100%{transform:rotateY(180deg) scale(1)}}
+
+/* ——— ch4: riddle ——— */
+.emoji-row{display:flex;justify-content:center;gap:16px;font-size:44px;margin:8px 0 6px}
+.bob{display:inline-block;animation:bob 2.4s ease-in-out infinite}
+.bob:nth-child(2){animation-delay:.3s}
+.bob:nth-child(3){animation-delay:.6s}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+.hand-input{width:100%;font-family:'Caveat',cursive;font-size:1.5rem;padding:.35em .7em;border:0;border-bottom:3px dashed var(--edge);background:transparent;color:var(--ink)}
+.hand-input.shake{animation:shake .4s}
+@keyframes shake{20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+.riddle-btns{display:flex;gap:10px;justify-content:center;margin-top:12px}
+.riddle-msg{min-height:1.6em;font-size:1.2rem;text-align:center;color:var(--ink-soft);margin:10px 0 0}
+.riddle-msg.win{color:var(--jade)}
+
+/* ——— ch5: letter ——— */
+.letter-paper{background:repeating-linear-gradient(to bottom, transparent 0 26px, rgba(122,107,246,.18) 26px 28px);border-radius:8px;padding:6px 4px;min-height:200px}
+.letter{font-family:'Caveat',cursive;font-size:1.32rem;line-height:28px;white-space:pre-wrap;color:var(--ink)}
+.caret{display:inline-block;width:2px;height:1.05em;background:var(--rose);vertical-align:-2px;animation:blink 1s steps(2) infinite;margin-left:1px}
+.caret.done{animation:none;opacity:0}
+@keyframes blink{0%{opacity:1}50%{opacity:0}}
+
+/* ——— finale: gift ——— */
+.gift-stage{position:relative;width:min(100%,360px);margin:6px auto 0;aspect-ratio:1.586;border-radius:16px;overflow:hidden;box-shadow:0 16px 30px -12px rgba(5,2,15,.5)}
+.giftcard{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:14px 18px;color:#F6F1E7;background:linear-gradient(135deg,#17141A,#232028 55%,#0C0A0F)}
+.gc-brand{font-family:'Fraunces',Georgia,serif;font-weight:900;letter-spacing:.42em;font-size:1rem}
+.gc-amount{font-family:'Fraunces',Georgia,serif;font-weight:900;font-size:2.1rem;color:var(--marigold)}
+.gc-for{font-family:'Caveat',cursive;font-size:1.15rem;color:#CFC7BC}
+.gc-line{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.gc-line label{font-size:.6rem;letter-spacing:.14em;text-transform:uppercase;color:#9A938B}
+.gc-line span{font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;font-size:.92rem;letter-spacing:.05em}
+.gift-note{font-size:1.25rem;text-align:center;color:var(--ink-soft);margin:12px 4px 0}
+.small{font-size:1rem;display:block;text-align:center;margin-top:10px}
+
+/* ——— reduced motion ——— */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
+  .vig *{stroke-dashoffset:0 !important;animation:none !important}
+}
+</style>
+</head>
+<body>
+<noscript>This little book needs JavaScript to turn its pages. 💌</noscript>
+<canvas id="stars" aria-hidden="true"></canvas>
+<main class="book" aria-label="An interactive storybook">
+  <div class="pages" id="pages"></div>
+</main>
+<canvas id="confettiCanvas" aria-hidden="true"></canvas>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════════
+   ✏️✏️✏️  YOUR STORY LIVES HERE — EDIT THIS BLOCK AND *NOTHING ELSE* ✏️✏️✏️
+
+   Every «...» marks a placeholder you should replace.
+   • photos: put files in the images/ folder, then swap null for the
+     path, e.g.  scratch: "images/first-date.jpg"
+     Any photo left as null gets a cute built-in placeholder.
+   • riddle answers are base64 so peeking at the code doesn't spoil it.
+     To make one: open this page, press F12 → Console, and paste:
+        btoa("Her Answer!".toLowerCase().replace(/[^a-z0-9]/g,""))
+     then copy the quoted result into the answers list below.
+   • letter: each string is one line; "" makes a blank line.
+
+   Everything BELOW the line that says MACHINERY is off-limits.
+   ═══════════════════════════════════════════════════════════════════ */
+const CONFIG = {
+  bookTitle: "The Book of Us",
+  coverDate: "est. the day we met ✦",                 // «put your date here, e.g. "est. 14 Feb 2023 ✦"»
+  coverSub:  "a small fairytale about a true story",  // «e.g. "for Maya, the bravest girl in the kingdom"»
+
+  photos: {
+    scratch: "images/scratch.jpg",                    // the memory under the mist
+    jigsaw:  "images/jigsaw.jpg",                     // square photos work best
+    memory:  ["images/m1.jpg","images/m2.jpg","images/m3.jpg",
+              "images/m4.jpg","images/m5.jpg","images/m6.jpg"] // exactly six
+  },
+
+  story: {
+    1: { title: "The Fogged Mirror",
+         text:  "High in the birthday kingdom hangs a mirror veiled in silver mist. It only remembers for warm hands. Rub the mist away, love, and see what the mirror kept safe for you." },
+    2: { title: "The Scattered Portrait",
+         text:  "A jealous little wind slipped through the gallery last night and scattered our favourite portrait. Set each piece back where it belongs, and the picture will hold still forever." },
+    3: { title: "The Hall of Twelve Doors",
+         text:  "Down this hall, every moment we ever laughed at hides twice. Open the doors two at a time — when a memory meets its echo, it stays lit." },
+    4: { title: "The Signpost That Speaks in Pictures",
+         text:  "This crooked signpost speaks only in pictures, and it remembers one night in particular: the long drive home from our favourite friend's little castle, your sudden craving for something cold and sweet, one last stop for something warm. What happened after that, the signpost only ever whispers with a blush. Tell it how the night truly ended, and it will let you pass." },
+    5: { title: "The Letter That Wrote Itself",
+         text:  "In the tallest tower lives a quill that writes only true things. Tonight it has something to tell you. Watch." },
+    6: { title: "The Key at the End of the Story",
+         text:  "Every quest ends at a little door, and every little door wants a key. This one is yours. Scratch away the silver, and take what the story owes you." }
+  },
+
+  riddle: {
+    emojis:  "🚗☕🍦",                                 // «three emoji that mean something to you two»
+    hint:    "Coffee to warm us up, something sweet after… and the car that took the very long way home. 😉", // «your hint»
+    answers: ["c2V4aW50aGVjYXI=", "Y2Fyc2V4", "c2V4aW5jYXI="] // «base64 answers — decode to "sexinthecar", "carsex", "sexincar"»
+  },
+
+  letter: [                                            // «REPLACE with your own letter — one string per line»
+    "My love,",
+    "",
+    "Somewhere between hello and this very sentence,",
+    "you became my favourite part of every day.",
+    "You are the warm side of the window when it rains,",
+    "the good song on the long drive,",
+    "the reason strangers see me smiling at my phone.",
+    "",
+    "Happy birthday, sweetheart.",
+    "This little book is small, and what I feel is not.",
+    "",
+    "— yours, always"
+  ],
+
+  gift: {
+    amount: "$50",                                     // «gift amount»
+    for:    "for you, my love",                        // «e.g. "for Maya"»
+    code:   "XXXX-XXXX-XXXX-XXXX",                     // «paste the real Sephora eGift card number»
+    pin:    "0000",                                    // «paste the real PIN»
+    note:   "Go get the pretty things. You've earned every chapter. 💄✨" // «your closing note»
+  }
+};
+/* ═══════════════════════ MACHINERY — DO NOT EDIT BELOW ═══════════════════════ */
+(function(){
+'use strict';
+
+/* ---------- tiny helpers ---------- */
+const $  = (s,r)=>(r||document).querySelector(s);
+const $$ = (s,r)=>Array.from((r||document).querySelectorAll(s));
+const el = (tag,cls)=>{const n=document.createElement(tag); if(cls) n.className=cls; return n;};
+const esc = s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function graphemes(str){
+  try{
+    if(window.Intl && Intl.Segmenter){
+      const seg=new Intl.Segmenter(undefined,{granularity:'grapheme'});
+      return Array.from(seg.segment(str),s=>s.segment);
+    }
+  }catch(e){}
+  return Array.from(str);
+}
+const RM = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- persistence ---------- */
+const LS_KEY='bookOfUs.v1', MUTE_KEY='bookOfUs.mute';
+let state={page:0,solved:{}};
+function loadState(){
+  try{
+    const raw=localStorage.getItem(LS_KEY);
+    if(raw){
+      const p=JSON.parse(raw);
+      if(p && typeof p==='object'){
+        state.page=Math.min(6,Math.max(0,Number(p.page)||0));
+        state.solved=(p.solved && typeof p.solved==='object' && !Array.isArray(p.solved))?p.solved:{};
+      }
+    }
+  }catch(e){ state={page:0,solved:{}}; }
+}
+function saveState(){ try{ localStorage.setItem(LS_KEY,JSON.stringify(state)); }catch(e){} }
+let muted=false; try{ muted=localStorage.getItem(MUTE_KEY)==='1'; }catch(e){}
+
+/* ---------- sound: all synthesized, nothing loaded ---------- */
+let AC=null;
+function ac(){
+  if(muted) return null;
+  if(!AC){ try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){ AC=null; } }
+  if(AC && AC.state==='suspended'){ try{ AC.resume(); }catch(e){} }
+  return AC;
+}
+function rustle(){ /* paper turn: filtered noise, exponential decay */
+  const a=ac(); if(!a) return;
+  try{
+    const dur=.4, sr=a.sampleRate, buf=a.createBuffer(1,Math.floor(sr*dur),sr), d=buf.getChannelData(0);
+    for(let i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,1.6);
+    const src=a.createBufferSource(); src.buffer=buf;
+    const f=a.createBiquadFilter(); f.type='bandpass'; f.frequency.value=1600; f.Q.value=.7;
+    const g=a.createGain();
+    g.gain.setValueAtTime(.28,a.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001,a.currentTime+dur);
+    src.connect(f); f.connect(g); g.connect(a.destination); src.start();
+  }catch(e){}
+}
+function chime(){ /* two-note sine chime */
+  const a=ac(); if(!a) return;
+  try{
+    [[659.25,0],[987.77,.18]].forEach(pair=>{
+      const o=a.createOscillator(), g=a.createGain(), t=a.currentTime+pair[1];
+      o.type='sine'; o.frequency.value=pair[0];
+      g.gain.setValueAtTime(.0001,t);
+      g.gain.exponentialRampToValueAtTime(.22,t+.02);
+      g.gain.exponentialRampToValueAtTime(.0001,t+1.1);
+      o.connect(g); g.connect(a.destination); o.start(t); o.stop(t+1.2);
+    });
+  }catch(e){}
+}
+
+/* ---------- placeholder photos (data-URI SVG) ---------- */
+function placeholderPhoto(label,i){
+  const duos=[['#7A6BF6','#FF4F87'],['#0FB5A4','#4FC3F7'],['#FF7A5A','#FFB02E'],['#FF4F87','#FFB02E'],
+              ['#4FC3F7','#7A6BF6'],['#FFB02E','#0FB5A4'],['#FF7A5A','#FF4F87'],['#0FB5A4','#7A6BF6']];
+  const duo=duos[Math.abs(i)%duos.length];
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">'
+    +'<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
+    +'<stop offset="0" stop-color="'+duo[0]+'"/><stop offset="1" stop-color="'+duo[1]+'"/></linearGradient></defs>'
+    +'<rect width="600" height="600" fill="url(#g)"/>'
+    +'<path d="M300 470 C180 380 110 300 130 220 C145 160 220 140 270 180 C285 193 295 205 300 215 C305 205 315 193 330 180 C380 140 455 160 470 220 C490 300 420 380 300 470 Z" fill="rgba(255,255,255,.35)"/>'
+    +'<text x="300" y="330" font-family="Georgia,serif" font-size="44" fill="rgba(43,27,74,.55)" text-anchor="middle">'+label+'</text></svg>';
+  return 'data:image/svg+xml,'+encodeURIComponent(svg).replace(/'/g,'%27');
+}
+function photoURL(src,label,i){ return src || placeholderPhoto(label,i||0); }
+
+/* ---------- hand-drawn vignettes ---------- */
+const VIGS={
+0:'<svg class="vig" viewBox="0 0 96 76" aria-hidden="true">'
+ +'<path pathLength="1" stroke="var(--peri)" d="M48 20 C39 12 24 10 13 15 C12 32 13 50 15 60 C25 55 39 56 48 62"/>'
+ +'<path pathLength="1" stroke="var(--rose)" style="--d:.12s" d="M48 20 C57 12 72 10 83 15 C84 32 83 50 81 60 C71 55 57 56 48 62"/>'
+ +'<path pathLength="1" stroke="var(--ink-soft)" style="--d:.28s" d="M48 21 C47 35 47 49 48 62"/>'
+ +'<path pathLength="1" stroke="var(--marigold)" style="--d:.4s" d="M22 8 L22 16 M18 12 L26 12"/>'
+ +'<path pathLength="1" stroke="var(--sky)" style="--d:.5s" d="M74 6 L74 13 M70.5 9.5 L77.5 9.5"/>'
+ +'<path pathLength="1" stroke="var(--coral)" style="--d:.6s" d="M60 3 L60 8 M57.5 5.5 L62.5 5.5"/></svg>',
+1:'<svg class="vig" viewBox="0 0 96 76" aria-hidden="true">'
+ +'<path pathLength="1" stroke="var(--marigold)" d="M60 10 C46 15 37 28 38 43 C39 58 51 68 65 67 C54 62 47 53 47 41 C47 29 52 17 60 10 Z"/>'
+ +'<path pathLength="1" stroke="var(--sky)" style="--d:.25s" d="M20 18 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2 Z"/>'
+ +'<path pathLength="1" stroke="var(--rose)" style="--d:.45s" d="M25 52 l1.6 4 4 1.6 -4 1.6 -1.6 4 -1.6 -4 -4 -1.6 4 -1.6 Z"/>'
+ +'<path pathLength="1" stroke="var(--peri)" style="--d:.6s" d="M78 30 l1.6 4 4 1.6 -4 1.6 -1.6 4 -1.6 -4 -4 -1.6 4 -1.6 Z"/></svg>',
+2:'<svg class="vig" viewBox="0 0 96 76" aria-hidden="true">'
+ +'<path pathLength="1" stroke="var(--rose)" d="M50 26 c5 0 8 5 5 9 c-3 5 -11 3 -12 -2 c-2 -8 7 -13 14 -10 c8 4 10 14 4 20 c-6 7 -17 7 -23 1"/>'
+ +'<path pathLength="1" stroke="var(--jade)" style="--d:.3s" d="M47 45 C46 54 47 63 46 70"/>'
+ +'<path pathLength="1" stroke="var(--jade)" style="--d:.45s" d="M46.5 56 C40 51 33 52 28 57 C33 61 41 61 46.5 56 Z"/>'
+ +'<path pathLength="1" stroke="var(--jade)" style="--d:.6s" d="M46.7 63 C52 58 60 58 65 62 C60 67 52 68 46.7 63 Z"/></svg>',
+3:'<svg class="vig" viewBox="0 0 96 76" aria-hidden="true">'
+ +'<path pathLength="1" stroke="var(--peri)" d="M12 34 C18 26 27 26 31 33 C35 27 43 27 46 33"/>'
+ +'<path pathLength="1" stroke="var(--coral)" style="--d:.22s" d="M52 22 C58 14 67 14 71 21 C75 15 83 15 86 21"/>'
+ +'<path pathLength="1" stroke="var(--rose)" style="--d:.45s" d="M48 56 c-2 -5 -9 -4 -9 1 c0 5 9 9 9 9 c0 0 9 -4 9 -9 c0 -5 -7 -6 -9 -1 Z"/></svg>',
+4:'<svg class="vig" viewBox="0 0 96 76" aria-hidden="true">'
+ +'<path pathLength="1" stroke="var(--sky)" d="M25 32 C22 22 34 15 42 21 C46 11 63 11 67 22 C77 20 83 30 75 36 C70 40 31 40 25 32 Z"/>'
+ +'<path pathLength="1" stroke="var(--rose)" style="--d:.3s" d="M34 50 c-1 -3 -5 -2 -5 1 c0 3 5 5 5 5 c0 0 5 -2 5 -5 c0 -3 -4 -4 -5 -1 Z"/>'
+ +'<path pathLength="1" stroke="var(--coral)" style="--d:.45s" d="M52 58 c-1 -3 -5 -2 -5 1 c0 3 5 5 5 5 c0 0 5 -2 5 -5 c0 -3 -4 -4 -5 -1 Z"/>'
+ +'<path pathLength="1" stroke="var(--rose)" style="--d:.6s" d="M67 48 c-1 -3 -5 -2 -5 1 c0 3 5 5 5 5 c0 0 5 -2 5 -5 c0 -3 -4 -4 -5 -1 Z"/></svg>',
+5:'<svg class="vig" viewBox="0 0 96 76" aria-hidden="true">'
+ +'<path pathLength="1" stroke="var(--peri)" d="M15 24 C37 22 59 22 81 24 C82 37 82 50 81 60 C59 62 37 62 15 60 C14 47 14 34 15 24 Z"/>'
+ +'<path pathLength="1" stroke="var(--ink-soft)" style="--d:.3s" d="M16 25 C27 33 37 41 48 47 C59 41 69 33 80 25"/>'
+ +'<path pathLength="1" stroke="var(--rose)" style="--d:.55s" d="M48 50 c-1.5 -4 -7 -3 -7 1 c0 4 7 7 7 7 c0 0 7 -3 7 -7 c0 -4 -5.5 -5 -7 -1 Z"/></svg>',
+6:'<svg class="vig" viewBox="0 0 96 76" aria-hidden="true">'
+ +'<circle pathLength="1" stroke="var(--marigold)" cx="18" cy="34" r="8"/>'
+ +'<path pathLength="1" stroke="var(--marigold)" style="--d:.2s" d="M26 34 C36 34 44 35 51 35 M44 35 L44 42 M51 35 L51 44"/>'
+ +'<path pathLength="1" stroke="var(--jade)" style="--d:.42s" d="M58 38 C67 37 77 37 86 38 C87 46 87 55 86 63 C77 64 67 64 58 63 C57 55 57 46 58 38 Z"/>'
+ +'<path pathLength="1" stroke="var(--rose)" style="--d:.62s" d="M72 38 C72 46 72 55 72 63"/>'
+ +'<path pathLength="1" stroke="var(--rose)" style="--d:.8s" d="M72 36 c-3 -8 -13 -6 -11 0 c1 4 8 4 11 0 c3 4 10 4 11 0 c2 -6 -8 -8 -11 0 Z"/></svg>'
+};
+
+/* ---------- build the pages ---------- */
+const pagesHost=$('#pages');
+const pagesEl=[];
+let current=0, turning=false, resumeTo=0;
+const inited={};
+
+function ribbonHTML(i){
+  return '<div class="ribbon">'
+    +'<button type="button" class="icon-btn back" aria-label="Go back a page">←</button>'
+    +'<div class="beads" role="img" aria-label="story progress"></div>'
+    +'<button type="button" class="icon-btn mute" aria-label="Toggle sound">🔊</button>'
+    +(i<6?'<button type="button" class="btn turn" data-chapter="'+i+'" disabled aria-label="Turn to the next page">Turn the page →</button>':'')
+    +'</div>';
+}
+
+function gameHTML(i){
+  if(i===1) return '<div class="scratch-wrap"><img alt="A hidden memory, waiting under the mist" src="'
+      +photoURL(CONFIG.photos.scratch,'our photo',0)+'">'
+      +'<canvas class="scratch" id="mistCanvas" aria-label="Silver mist — rub with your finger to reveal the memory beneath"></canvas></div>'
+      +'<p class="counter caveat" id="scr1-counter" aria-live="polite">0% uncovered</p>';
+  if(i===2) return '<div class="jigsaw" id="jigsaw" aria-label="The scattered portrait"></div>'
+      +'<p class="counter caveat" id="jig-counter" aria-live="polite"></p>';
+  if(i===3) return '<div class="memory" id="memory" aria-label="The hall of twelve doors"></div>'
+      +'<p class="counter caveat" id="mem-counter" aria-live="polite"></p>';
+  if(i===4) return '<div class="emoji-row" id="emojiRow" role="img" aria-label="The three signs of the signpost"></div>'
+      +'<form id="riddleForm" novalidate>'
+      +'<input id="riddleInput" class="hand-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your answer for the signpost" placeholder="whisper your answer here…">'
+      +'<div class="riddle-btns">'
+      +'<button type="submit" class="btn" id="answerBtn" aria-label="Offer your answer to the signpost">Answer</button>'
+      +'<button type="button" class="btn btn-ghost" id="hintBtn" aria-label="Ask the signpost for a hint">Need a hint?</button>'
+      +'</div></form>'
+      +'<p class="riddle-msg caveat" id="riddleMsg" aria-live="polite"></p>';
+  if(i===5) return '<div class="letter-paper"><div class="letter"><span id="letterBody"></span><span class="caret" id="caret" aria-hidden="true"></span></div></div>'
+      +'<a href="#" id="skipLetter" class="resume small">show it all at once</a>';
+  /* i===6, the gift */
+  return '<div class="gift-stage">'
+    +'<div class="giftcard" aria-label="Your gift card">'
+    +'<div class="gc-brand">SEPHORA</div>'
+    +'<div><div class="gc-amount">'+esc(CONFIG.gift.amount)+'</div><div class="gc-for">'+esc(CONFIG.gift.for)+'</div></div>'
+    +'<div><div class="gc-line"><label>card number</label><span id="gcCode">'+esc(CONFIG.gift.code)+'</span></div>'
+    +'<div class="gc-line"><label>pin</label><span id="gcPin">'+esc(CONFIG.gift.pin)+'</span></div></div>'
+    +'</div>'
+    +'<canvas class="scratch" id="giftScratch" aria-label="Silver wrapping — rub to unwrap your gift"></canvas>'
+    +'</div>'
+    +'<p class="counter caveat" id="gift-counter" aria-live="polite">0% unwrapped</p>'
+    +'<p class="gift-note caveat hidden" id="giftNote">'+esc(CONFIG.gift.note)+'</p>'
+    +'<a href="#" id="restart" class="resume small">start the story over</a>';
+}
+
+function buildBook(){
+  /* cover */
+  const cover=el('section','page cover'); cover.dataset.page='0';
+  cover.innerHTML='<div class="inner cover-inner">'
+    +'<div class="vig-wrap">'+VIGS[0]+'</div>'
+    +'<h1 class="book-title" tabindex="-1">'+esc(CONFIG.bookTitle)+'</h1>'
+    +'<p class="cover-sub">'+esc(CONFIG.coverSub)+'</p>'
+    +'<div class="badge">'+esc(CONFIG.coverDate)+'</div>'
+    +'<button type="button" class="btn" id="openBtn">Open the book ✧</button>'
+    +'<a href="#" id="resumeLink" class="resume hidden">Continue where you left off →</a>'
+    +'</div>';
+  pagesHost.appendChild(cover); pagesEl[0]=cover;
+
+  /* chapters + finale */
+  for(let i=1;i<=6;i++){
+    const st=CONFIG.story[i]||{title:'Chapter '+i,text:''};
+    const sec=el('section','page chapter'); sec.dataset.page=String(i);
+    sec.innerHTML='<div class="inner">'
+      +'<div class="vig-wrap">'+VIGS[i]+'</div>'
+      +'<h2 class="ch-title" tabindex="-1">'+esc(st.title)+'</h2>'
+      +'<p class="story">'+esc(st.text)+'</p>'
+      +'<div class="game">'+gameHTML(i)+'</div>'
+      +'</div>'+ribbonHTML(i);
+    pagesHost.appendChild(sec); pagesEl[i]=sec;
+  }
+
+  /* wiring */
+  $('#openBtn').addEventListener('click',()=>goTo(1,1));
+  $('#resumeLink').addEventListener('click',e=>{e.preventDefault(); goTo(resumeTo||1,1);});
+  $$('.ribbon .back').forEach(b=>b.addEventListener('click',()=>goTo(Math.max(0,current-1),-1)));
+  $$('.ribbon .mute').forEach(b=>b.addEventListener('click',()=>{
+    muted=!muted; try{localStorage.setItem(MUTE_KEY,muted?'1':'0');}catch(e){} renderChrome();
+  }));
+  $$('.turn').forEach(b=>b.addEventListener('click',()=>{
+    if(b.disabled) return;
+    goTo(Math.min(6,Number(b.dataset.chapter)+1),1);
+  }));
+  $('#restart').addEventListener('click',e=>{
+    e.preventDefault();
+    if(confirm('Start the story over from the very beginning? This forgets everything.')){
+      try{localStorage.removeItem(LS_KEY); localStorage.removeItem(MUTE_KEY);}catch(err){}
+      location.reload();
+    }
+  });
+}
+
+/* ---------- chrome: beads, turn buttons, mute icons ---------- */
+function renderChrome(){
+  const doneCount=[1,2,3,4,5,6].filter(i=>state.solved[i]).length;
+  $$('.beads').forEach(b=>{
+    b.setAttribute('aria-label',doneCount+' of 6 chapters complete');
+    b.innerHTML='';
+    for(let i=1;i<=6;i++){
+      b.appendChild(el('span','bead'+(state.solved[i]?' done':'')+(i===current?' here':'')));
+    }
+  });
+  $$('.ribbon .turn').forEach(btn=>{ btn.disabled=!state.solved[Number(btn.dataset.chapter)]; });
+  $$('.ribbon .mute').forEach(m=>{
+    m.textContent=muted?'🔇':'🔊';
+    m.setAttribute('aria-pressed',String(muted));
+    m.setAttribute('aria-label',muted?'Sound is off — turn sound on':'Sound is on — turn sound off');
+  });
+}
+
+function solve(i){
+  if(state.solved[i]) return;
+  state.solved[i]=true; saveState(); renderChrome();
+}
+
+/* ---------- navigation & page turns ---------- */
+function goTo(n,dir){
+  if(turning||n===current||n<0||n>6||!pagesEl[n]) return;
+  const from=pagesEl[current], to=pagesEl[n];
+  if(dir===undefined) dir=n>current?1:-1;
+  rustle();
+  current=n; state.page=n; saveState();
+  if(RM){
+    from.classList.remove('current'); to.classList.add('current');
+    renderChrome(); afterEnter(n); return;
+  }
+  turning=true;
+  if(dir>0){
+    to.classList.add('current','arrive');
+    from.classList.add('leave-fwd');
+    setTimeout(()=>{ from.classList.remove('current','leave-fwd'); to.classList.remove('arrive'); turning=false; },640);
+  }else{
+    to.classList.add('current','arrive-back');
+    setTimeout(()=>{ from.classList.remove('current'); to.classList.remove('arrive-back'); turning=false; },640);
+  }
+  renderChrome(); afterEnter(n);
+}
+
+function afterEnter(n){
+  /* two rAFs: the page just became display:flex — let layout settle before
+     measuring canvases (they'd read 0×0 under display:none) */
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    initChapter(n);
+    drawVignette(n);
+    if(n!==0){
+      const h=pagesEl[n].querySelector('.ch-title');
+      if(h) h.focus({preventScroll:true});
+    }
+  }));
+}
+
+function drawVignette(n){
+  const v=pagesEl[n]&&pagesEl[n].querySelector('.vig');
+  if(!v) return;
+  v.classList.remove('draw');
+  void v.getBoundingClientRect();
+  v.classList.add('draw');
+}
+
+function initChapter(n){
+  if(!n||inited[n]) return;
+  inited[n]=true;
+  if(n===1) initMist();
+  else if(n===2) initJigsaw();
+  else if(n===3) initMemory();
+  else if(n===4) initRiddle();
+  else if(n===5) initLetter();
+  else if(n===6) initGift();
+}
+
+/* ---------- shared scratch-off layer ---------- */
+function makeScratch(canvas,opts){
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  let cw=0,chh=0,started=false,finished=false,last=null,strokes=0,down=false;
+
+  function paint(){
+    const rect=canvas.getBoundingClientRect();
+    if(rect.width<2) return false;
+    cw=rect.width; chh=rect.height;
+    canvas.width=Math.round(cw*dpr); canvas.height=Math.round(chh*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.globalCompositeOperation='source-over';
+    const g=ctx.createLinearGradient(0,0,cw,chh);
+    g.addColorStop(0,'#D7DBE4'); g.addColorStop(.22,'#F4F6FA'); g.addColorStop(.45,'#B9BFCF');
+    g.addColorStop(.62,'#E8EBF2'); g.addColorStop(.8,'#C6CCDA'); g.addColorStop(1,'#AEB4C6');
+    ctx.fillStyle=g; ctx.fillRect(0,0,cw,chh);
+    for(let i=0;i<130;i++){ /* light & dark foil flecks */
+      const x=Math.random()*cw, y=Math.random()*chh, w=2+Math.random()*10;
+      ctx.save(); ctx.translate(x,y); ctx.rotate(Math.random()*Math.PI);
+      ctx.fillStyle=Math.random()<.5?'rgba(255,255,255,.5)':'rgba(96,104,128,.16)';
+      ctx.fillRect(-w/2,-.7,w,1.4); ctx.restore();
+    }
+    ctx.fillStyle='rgba(58,52,88,.6)';
+    ctx.font='700 15px Nunito, system-ui, sans-serif';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(opts.label||'rub here ✦',cw/2,chh/2);
+    return true;
+  }
+  function pos(e){ const r=canvas.getBoundingClientRect(); return {x:e.clientX-r.left,y:e.clientY-r.top}; }
+  function erase(p){
+    ctx.globalCompositeOperation='destination-out';
+    ctx.lineWidth=Math.max(26,cw/11); ctx.lineCap='round'; ctx.lineJoin='round';
+    ctx.beginPath();
+    const from=last||p;
+    ctx.moveTo(from.x,from.y); ctx.lineTo(p.x,p.y); ctx.stroke();
+    last=p;
+  }
+  function percent(){ /* sample alpha on a stride — never the whole buffer */
+    let d; try{ d=ctx.getImageData(0,0,canvas.width,canvas.height).data; }catch(err){ return 0; }
+    let clear=0,total=0;
+    for(let i=3;i<d.length;i+=148){ total++; if(d[i]<40) clear++; }
+    return total?clear/total:0;
+  }
+  function check(){
+    const p=percent();
+    if(opts.onProgress) opts.onProgress(Math.min(1,p));
+    if(!finished && p>=(opts.threshold||.5)){
+      finished=true;
+      canvas.classList.add('cleared');
+      if(opts.onDone) opts.onDone();
+    }
+  }
+  canvas.addEventListener('pointerdown',e=>{
+    if(finished) return;
+    e.preventDefault();
+    down=true; started=true; last=null; strokes=0;
+    erase(pos(e));
+    const move=ev=>{ if(!down||finished) return; erase(pos(ev)); if(++strokes%4===0) check(); };
+    const up=()=>{
+      down=false; last=null;
+      window.removeEventListener('pointermove',move);
+      window.removeEventListener('pointerup',up);
+      window.removeEventListener('pointercancel',up);
+      if(!finished) check();
+    };
+    window.addEventListener('pointermove',move);
+    window.addEventListener('pointerup',up);
+    window.addEventListener('pointercancel',up);
+  });
+  /* repaint on resize ONLY if she hasn't started scratching */
+  window.addEventListener('resize',()=>{ if(!started&&!finished) requestAnimationFrame(paint); });
+  return {
+    paint,
+    reveal(){ finished=true; canvas.classList.add('cleared'); }
+  };
+}
+
+/* ---------- chapter 1: the fogged mirror ---------- */
+function initMist(){
+  const canvas=$('#mistCanvas'), counter=$('#scr1-counter');
+  const s=makeScratch(canvas,{
+    label:'rub the mist away ✦',
+    threshold:.5,
+    onProgress:p=>{ counter.textContent=Math.round(p*100)+'% uncovered'; },
+    onDone:()=>{ counter.textContent='100% uncovered — there it is ✧'; solve(1); }
+  });
+  if(state.solved[1]){ s.reveal(); counter.textContent='the mist is gone ✧'; }
+  else s.paint();
+}
+
+/* ---------- chapter 2: the scattered portrait ---------- */
+function initJigsaw(){
+  const grid=$('#jigsaw'), counter=$('#jig-counter');
+  const src=photoURL(CONFIG.photos.jigsaw,'the portrait',1);
+  const order=[0,1,2,3,4,5,6,7,8];
+  if(!state.solved[2]){
+    do{ shuffle(order); }while(order.every((p,i)=>p===i)); /* never deal it pre-solved */
+  }
+  let sel=-1, solvedNow=!!state.solved[2];
+  const tiles=[];
+
+  for(let s=0;s<9;s++){
+    const b=el('button','tile'); b.type='button'; b.dataset.slot=String(s);
+    b.style.backgroundImage='url("'+src+'")';
+    grid.appendChild(b); tiles.push(b);
+    attach(b,s);
+  }
+
+  function apply(){
+    let inPlace=0;
+    tiles.forEach((b,s)=>{
+      const p=order[s];
+      b.dataset.piece=String(p);
+      b.style.backgroundPosition=((p%3)*50)+'% '+(Math.floor(p/3)*50)+'%';
+      if(p===s) inPlace++;
+      b.setAttribute('aria-label','Portrait piece — slot '+(s+1)+' of 9, holding piece '+(p+1)+(p===s?' (in its place)':''));
+      b.disabled=solvedNow;
+    });
+    counter.textContent=inPlace+' of 9 in place';
+    if(inPlace===9&&!solvedNow){
+      solvedNow=true;
+      tiles.forEach(t=>{t.disabled=true;});
+      grid.classList.add('done');
+      solve(2);
+    }
+    if(solvedNow) grid.classList.add('done');
+  }
+  function clearSel(){ if(sel>=0){ tiles[sel].classList.remove('sel'); sel=-1; } }
+  function doSwap(a,b){
+    if(solvedNow||a===b) return;
+    const t=order[a]; order[a]=order[b]; order[b]=t;
+    clearSel(); apply();
+  }
+  function tapOn(s){
+    if(solvedNow) return;
+    if(sel<0){ sel=s; tiles[s].classList.add('sel'); }
+    else if(sel===s){ clearSel(); }
+    else doSwap(sel,s);
+  }
+  function attach(btn,s){
+    btn.addEventListener('pointerdown',e=>{
+      if(solvedNow) return;
+      e.preventDefault();
+      const sx=e.clientX, sy=e.clientY;
+      let moved=false, ghost=null;
+      const move=ev=>{
+        if(!moved && Math.hypot(ev.clientX-sx,ev.clientY-sy)>8){
+          moved=true;
+          ghost=el('div','ghost');
+          const r=btn.getBoundingClientRect();
+          ghost.style.width=r.width+'px'; ghost.style.height=r.height+'px';
+          ghost.style.backgroundImage=btn.style.backgroundImage;
+          ghost.style.backgroundPosition=btn.style.backgroundPosition;
+          document.body.appendChild(ghost);
+          btn.classList.add('lifting');
+        }
+        if(moved&&ghost){ ghost.style.left=ev.clientX+'px'; ghost.style.top=ev.clientY+'px'; }
+      };
+      const up=ev=>{
+        window.removeEventListener('pointermove',move);
+        window.removeEventListener('pointerup',up);
+        window.removeEventListener('pointercancel',up);
+        btn.classList.remove('lifting');
+        if(ghost){ ghost.remove(); ghost=null; }
+        if(moved){
+          const t=document.elementFromPoint(ev.clientX,ev.clientY);
+          const dest=t&&t.closest?t.closest('.tile'):null;
+          if(dest&&dest!==btn&&dest.parentElement===grid) doSwap(s,Number(dest.dataset.slot));
+        }else{
+          tapOn(s);
+        }
+      };
+      window.addEventListener('pointermove',move);
+      window.addEventListener('pointerup',up);
+      window.addEventListener('pointercancel',up);
+    });
+    /* keyboard: Enter/Space fire a click with detail 0 — treat as a tap-select */
+    btn.addEventListener('click',e=>{ if(e.detail===0) tapOn(s); });
+  }
+  apply();
+}
+
+/* ---------- chapter 3: the hall of twelve doors ---------- */
+function initMemory(){
+  const grid=$('#memory'), counter=$('#mem-counter');
+  const photos=CONFIG.photos.memory.slice(0,6);
+  while(photos.length<6) photos.push(null);
+  const urls=photos.map((p,i)=>photoURL(p,'photo '+(i+1),i+2));
+  const deck=shuffle([0,1,2,3,4,5,0,1,2,3,4,5]);
+  let open=[], lock=false, pairs=0, flips=0;
+
+  deck.forEach((k,idx)=>{
+    const b=el('button','card'); b.type='button'; b.dataset.key=String(k);
+    b.setAttribute('aria-label','Door '+(idx+1)+' of 12 — closed');
+    b.innerHTML='<span class="card-in">'
+      +'<span class="face card-back">✿</span>'
+      +'<span class="face card-front" style="background-image:url(\''+urls[k]+'\')"></span>'
+      +'</span>';
+    b.addEventListener('click',()=>flip(b,idx));
+    grid.appendChild(b);
+  });
+
+  function draw(){
+    counter.textContent=pairs+' of 6 pairs found · '+flips+(flips===1?' flip':' flips');
+  }
+  function flip(b,idx){
+    if(lock||state.solved[3]&&pairs===6) return;
+    if(b.classList.contains('open')||b.classList.contains('matched')) return;
+    b.classList.add('open');
+    b.setAttribute('aria-label','Door '+(idx+1)+' of 12 — open');
+    flips++; open.push(b);
+    if(open.length===2){
+      const a=open[0], c=open[1];
+      if(a.dataset.key===c.dataset.key){
+        a.classList.add('matched'); c.classList.add('matched');
+        pairs++; open=[];
+        if(pairs===6) solve(3);
+      }else{
+        lock=true;
+        setTimeout(()=>{
+          a.classList.remove('open'); c.classList.remove('open');
+          open=[]; lock=false;
+        },760);
+      }
+    }
+    draw();
+  }
+  if(state.solved[3]){
+    $$('.card',grid).forEach(b=>b.classList.add('open','matched'));
+    pairs=6;
+  }
+  draw();
+}
+
+/* ---------- chapter 4: the signpost riddle ---------- */
+function initRiddle(){
+  const row=$('#emojiRow'), input=$('#riddleInput'), msg=$('#riddleMsg');
+  const hintBtn=$('#hintBtn'), form=$('#riddleForm'), answerBtn=$('#answerBtn');
+  /* grapheme-safe split: 🌧️ is TWO code points; [...str] would leave a stray span */
+  graphemes(CONFIG.riddle.emojis).forEach(g=>{
+    const s=el('span','bob'); s.textContent=g; row.appendChild(s);
+  });
+  const accepted=(CONFIG.riddle.answers||[]).map(a=>{
+    try{ return norm(atob(String(a))); }catch(e){ return norm(String(a)); }
+  }).filter(Boolean);
+  let wrongs=0;
+
+  function win(already){
+    msg.textContent=already
+      ?'The signpost remembers you fondly. Onward!'
+      :'The signpost beams and swings wide open. “Of course — that night!” Onward, love.';
+    msg.classList.add('win');
+    input.disabled=true; answerBtn.disabled=true;
+    solve(4);
+  }
+  if(state.solved[4]) win(true);
+
+  form.addEventListener('submit',e=>{
+    e.preventDefault();
+    if(state.solved[4]) return;
+    const g=norm(input.value);
+    if(!g){ msg.textContent='“Speak up, little wanderer,” creaks the signpost.'; return; }
+    if(accepted.indexOf(g)>=0){ win(false); return; }
+    wrongs++;
+    input.classList.remove('shake'); void input.offsetWidth; input.classList.add('shake');
+    msg.classList.remove('win');
+    msg.textContent=wrongs<2
+      ?'“Mmm… not quite,” the signpost hums. “Look at the pictures once more.”'
+      :'“Even signposts forget,” it admits. “Ask me for the hint — I won’t tell a soul.”';
+    if(wrongs>=2) hintBtn.classList.add('nudge');
+  });
+  hintBtn.addEventListener('click',()=>{
+    msg.classList.remove('win');
+    msg.textContent='psst — '+CONFIG.riddle.hint;
+  });
+  /* belt & braces: some webviews deliver Enter as a raw key that skips
+     implicit form submission — submit explicitly so "Go" always works */
+  input.addEventListener('keydown',e=>{
+    if(e.key==='Enter'||e.code==='Enter'||e.keyCode===13){
+      e.preventDefault();
+      if(typeof form.requestSubmit==='function') form.requestSubmit();
+      else answerBtn.click();
+    }
+  });
+}
+
+/* ---------- chapter 5: the letter ---------- */
+function initLetter(){
+  const body=$('#letterBody'), caret=$('#caret'), skip=$('#skipLetter');
+  const full=(CONFIG.letter||[]).join('\n');
+  let i=0, timer=null, finished=false;
+  function finish(){
+    if(finished) return;
+    finished=true;
+    if(timer) clearTimeout(timer);
+    body.textContent=full;
+    caret.classList.add('done');
+    skip.classList.add('hidden');
+    solve(5);
+  }
+  skip.addEventListener('click',e=>{ e.preventDefault(); finish(); });
+  if(state.solved[5]||RM){ finish(); return; }
+  function tick(){
+    if(i>=full.length){ finish(); return; }
+    const ch=full.charAt(i); i++;
+    body.textContent+=ch;
+    timer=setTimeout(tick, ch==='\n'?340:26+Math.random()*24);
+  }
+  timer=setTimeout(tick,300);
+}
+
+/* ---------- finale: the gift ---------- */
+function initGift(){
+  const canvas=$('#giftScratch'), counter=$('#gift-counter'), note=$('#giftNote');
+  function reveal(quiet){
+    counter.textContent='unwrapped ✧ happy birthday!';
+    note.classList.remove('hidden');
+    if(!quiet){ confetti(); chime(); }
+    solve(6);
+  }
+  const s=makeScratch(canvas,{
+    label:'scratch to unwrap ✦',
+    threshold:.5,
+    onProgress:p=>{ counter.textContent=Math.round(p*100)+'% unwrapped'; },
+    onDone:()=>reveal(false)
+  });
+  if(state.solved[6]){ s.reveal(); reveal(true); }
+  else s.paint();
+}
+
+/* ---------- confetti: hand-rolled, ~170 pieces ---------- */
+function confetti(){
+  document.body.dataset.confetti='1';
+  if(RM) return;
+  const c=$('#confettiCanvas'), ctx=c.getContext('2d');
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  const W=window.innerWidth, H=window.innerHeight;
+  c.width=Math.round(W*dpr); c.height=Math.round(H*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  c.classList.add('on');
+  const colors=['#FF4F87','#FFB02E','#0FB5A4','#7A6BF6','#FF7A5A','#4FC3F7'];
+  const P=[];
+  for(let i=0;i<170;i++){
+    P.push({
+      x:Math.random()*W, y:-20-Math.random()*H*.5,
+      vx:(Math.random()-.5)*2.4, vy:1+Math.random()*3,
+      w:5+Math.random()*6, h:8+Math.random()*8,
+      r:Math.random()*Math.PI, vr:(Math.random()-.5)*.25,
+      c:colors[i%colors.length]
+    });
+  }
+  const t0=performance.now();
+  function frame(t){
+    const elapsed=(t-t0)/1000;
+    ctx.clearRect(0,0,W,H);
+    ctx.globalAlpha=elapsed<1.8?1:Math.max(0,1-(elapsed-1.8)/.5);
+    for(const p of P){
+      p.vy+=.05; p.x+=p.vx; p.y+=p.vy; p.r+=p.vr;
+      ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.r);
+      ctx.fillStyle=p.c; ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h);
+      ctx.restore();
+    }
+    if(elapsed<2.3) requestAnimationFrame(frame);
+    else{ ctx.clearRect(0,0,W,H); c.classList.remove('on'); }
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ---------- starfield ---------- */
+function starfield(){
+  const c=$('#stars'), ctx=c.getContext('2d');
+  let stars=[];
+  function size(){
+    const dpr=Math.min(window.devicePixelRatio||1,2);
+    c.width=Math.round(window.innerWidth*dpr); c.height=Math.round(window.innerHeight*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    stars=[];
+    for(let i=0;i<80;i++){
+      stars.push({x:Math.random()*window.innerWidth, y:Math.random()*window.innerHeight,
+                  r:.5+Math.random()*1.4, ph:Math.random()*6.28, sp:.4+Math.random()*1.2});
+    }
+    if(RM){ /* static sky */
+      ctx.clearRect(0,0,window.innerWidth,window.innerHeight);
+      ctx.fillStyle='#FFF6D8';
+      for(const s of stars){ ctx.globalAlpha=.6; ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,7); ctx.fill(); }
+    }
+  }
+  function frame(t){
+    ctx.clearRect(0,0,window.innerWidth,window.innerHeight);
+    ctx.fillStyle='#FFF6D8';
+    for(const s of stars){
+      ctx.globalAlpha=.25+.55*(0.5+0.5*Math.sin(t/1000*s.sp+s.ph));
+      ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,7); ctx.fill();
+    }
+    requestAnimationFrame(frame);
+  }
+  size();
+  window.addEventListener('resize',size);
+  if(!RM) requestAnimationFrame(frame);
+}
+
+/* ---------- boot ---------- */
+loadState();
+resumeTo=Math.min(6,Math.max(0,Number(state.page)||0));
+const hasProgress=resumeTo>0||Object.keys(state.solved).some(k=>state.solved[k]);
+document.title=CONFIG.bookTitle;
+buildBook();
+if(hasProgress) $('#resumeLink').classList.remove('hidden');
+pagesEl[0].classList.add('current');   /* always open on the cover — never auto-jump */
+current=0;
+renderChrome();
+starfield();
+requestAnimationFrame(()=>drawVignette(0));
+
+})();
+</script>
+</body>
+</html>
